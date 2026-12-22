@@ -85,7 +85,7 @@ markmap:
 - The frame has no network, so images in nodes show as their alt text and raw HTML is not rendered.
 - Merging keeps the target's checkbox, flag and priority; where both have one, the source's is dropped. A heading with sub-headings cannot merge into a list item.
 - Underlined (`===`) headings can be flagged but not numbered.
-- The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and single-key equivalents still work.
+- The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and the node menu offer the same actions.
 - Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane.
 
 ## Develop

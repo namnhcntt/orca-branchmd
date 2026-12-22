@@ -6,7 +6,7 @@ import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import * as ops from '../core/edit.ts'
 import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } from '../core/keys.ts'
-import { PRIORITIES } from '../core/markers.ts'
+import { joinLabel, PRIORITIES, splitLabel } from '../core/markers.ts'
 import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
 import { readOptions, type Layout, type MapOptions } from '../core/options.ts'
@@ -95,7 +95,9 @@ session.onReplace((value) => {
   if (/\r\n/.test(value)) eol = '\r\n'
   else if (/\n/.test(value)) eol = '\n'
   replaceText(value, { annotations: [outside.of(true), Transaction.addToHistory.of(false)] })
+  const wasRenaming = !!renaming
   cancelRename()
+  if (wasRenaming && document.hasFocus()) stage.focus()
   notePopover.close()
   draw()
 })
@@ -144,7 +146,7 @@ function draw(): void {
   // Undo, folding or an outside write can remove the selected node: keep the keyboard somewhere.
   let id = map.selected
   while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
-  if (id !== map.selected) map.select(id)
+  if (id !== map.selected) map.select(id ?? viewRoot(doc).id)
   search?.refresh()
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
 }
@@ -482,7 +484,13 @@ stage.addEventListener('keydown', (event) => {
   }
   if (action === 'type') {
     // Not prevented: the browser puts this key press into the box that now has focus.
-    if (map.selected && startRename(map.selected)) input.value = ''
+    const node = map.selected ? doc.nodes.get(map.selected) : null
+    if (node && startRename(node.id)) {
+      // The new title keeps the node's flag, icons and number; the key lands after them.
+      const prefix = joinLabel({ ...splitLabel(node.text, node.type === 'heading'), rest: '' })
+      input.value = prefix && `${prefix} `
+      input.setSelectionRange(input.value.length, input.value.length)
+    }
     return
   }
   event.preventDefault()
@@ -567,7 +575,11 @@ menu.addEventListener('contextmenu', (event) => event.preventDefault())
 document.addEventListener('pointerdown', (event) => {
   if (!menu.contains(event.target as Node)) closeMenu(false)
 }, true)
-window.addEventListener('blur', () => closeMenu())
+// Never pull focus back from the rest of Orca; take it up again when the person returns.
+window.addEventListener('blur', () => closeMenu(false))
+window.addEventListener('focus', () => {
+  if (document.activeElement === document.body) stage.focus()
+})
 window.addEventListener('resize', () => closeMenu())
 map.svg.addEventListener('wheel', () => closeMenu(), { passive: true })
 

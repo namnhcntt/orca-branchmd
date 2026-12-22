@@ -69377,7 +69377,9 @@ session.onReplace((value) => {
   if (/\r\n/.test(value)) eol = "\r\n";
   else if (/\n/.test(value)) eol = "\n";
   replaceText(value, { annotations: [outside.of(true), Transaction.addToHistory.of(false)] });
+  const wasRenaming = !!renaming;
   cancelRename();
+  if (wasRenaming && document.hasFocus()) stage.focus();
   notePopover.close();
   draw();
 });
@@ -69419,7 +69421,7 @@ function draw() {
   if (!fitted) fitted = map3.fit(false);
   let id2 = map3.selected;
   while (id2 && !find2(id2)) id2 = id2.includes(".") ? id2.slice(0, id2.lastIndexOf(".")) : null;
-  if (id2 !== map3.selected) map3.select(id2);
+  if (id2 !== map3.selected) map3.select(id2 ?? viewRoot(doc2).id);
   search?.refresh();
   $("layout").textContent = currentLayout() === "right" ? "One-sided" : "Two-sided";
 }
@@ -69720,7 +69722,12 @@ stage.addEventListener("keydown", (event) => {
     return;
   }
   if (action === "type") {
-    if (map3.selected && startRename(map3.selected)) input.value = "";
+    const node = map3.selected ? doc2.nodes.get(map3.selected) : null;
+    if (node && startRename(node.id)) {
+      const prefix = joinLabel({ ...splitLabel(node.text, node.type === "heading"), rest: "" });
+      input.value = prefix && `${prefix} `;
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
     return;
   }
   event.preventDefault();
@@ -69795,7 +69802,10 @@ menu.addEventListener("contextmenu", (event) => event.preventDefault());
 document.addEventListener("pointerdown", (event) => {
   if (!menu.contains(event.target)) closeMenu(false);
 }, true);
-window.addEventListener("blur", () => closeMenu());
+window.addEventListener("blur", () => closeMenu(false));
+window.addEventListener("focus", () => {
+  if (document.activeElement === document.body) stage.focus();
+});
 window.addEventListener("resize", () => closeMenu());
 map3.svg.addEventListener("wheel", () => closeMenu(), { passive: true });
 var drag = null;
